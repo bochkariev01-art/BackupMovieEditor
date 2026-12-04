@@ -46,7 +46,7 @@ jobs:
       - name: Decompile APK
         run: |
           mkdir -p decompiled
-          jadx --deobf --show-bad-code --no-res -d decompiled/jadx LazyMediaDeluxe_ver3.485.apk
+          jadx --deobf --show-bad-code --no-res -d decompiled/jadx LazyMediaDeluxe_ver3.485.apk || true
           apktool d -f LazyMediaDeluxe_ver3.485.apk -o decompiled/apktool
 
       - name: Index backup and viewing logic
