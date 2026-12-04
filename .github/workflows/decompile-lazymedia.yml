@@ -1,0 +1,64 @@
+
+name: Decompile LazyMedia Deluxe APK
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  decompile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Verify APK
+        run: |
+          test -s LazyMediaDeluxe_ver3.485.apk
+          unzip -t LazyMediaDeluxe_ver3.485.apk
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Install JADX
+        run: |
+          VERSION=1.5.1
+          curl -fL "https://github.com/skylot/jadx/releases/download/v${VERSION}/jadx-${VERSION}.zip" -o /tmp/jadx.zip
+          sudo mkdir -p /opt/jadx
+          sudo unzip -q /tmp/jadx.zip -d /opt/jadx
+          sudo chmod +x /opt/jadx/bin/jadx
+          echo "/opt/jadx/bin" >> "$GITHUB_PATH"
+
+      - name: Install Apktool
+        run: |
+          curl -fL https://raw.githubusercontent.com/iBotPeaches/Apktool/master/scripts/linux/apktool -o /tmp/apktool
+          curl -fL https://bitbucket.org/iBotPeaches/apktool/downloads/apktool_2.11.1.jar -o /tmp/apktool.jar
+          sudo install -m 755 /tmp/apktool /usr/local/bin/apktool
+          sudo install -m 644 /tmp/apktool.jar /usr/local/bin/apktool.jar
+
+      - name: Decompile APK
+        run: |
+          mkdir -p decompiled
+          jadx --deobf --show-bad-code --no-res -d decompiled/jadx LazyMediaDeluxe_ver3.485.apk
+          apktool d -f LazyMediaDeluxe_ver3.485.apk -o decompiled/apktool
+
+      - name: Index backup and viewing logic
+        run: |
+          mkdir -p decompiled/research
+          grep -RniE --include='*.java' --include='*.xml' --include='*.smali' \
+            'lmdbackup|backup|restore|watched|viewed|season|episode|sqlite|CREATE TABLE|INSERT INTO' \
+            decompiled/jadx decompiled/apktool > decompiled/research/search-index.txt || true
+
+      - name: Upload decompiled sources
+        uses: actions/upload-artifact@v4
+        with:
+          name: LazyMediaDeluxe-decompiled-${{ github.run_number }}
+          path: decompiled/
+          retention-days: 14
